@@ -48,10 +48,11 @@ from utils import (
     day_range,
     fmt_date,
     fmt_money,
+    has_amount_in_name,
     month_range,
     month_title,
     parse_amount,
-    parse_entry,
+    parse_entries,
     parse_month_arg,
     week_range,
 )
@@ -169,12 +170,12 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     saved: list[db.Entry] = []
     failed: list[str] = []
     for line in lines:
-        parsed = parse_entry(line)
-        if parsed is None:
+        entries = parse_entries(line)
+        if not entries:
             failed.append(line.strip())
-            continue
-        entry_id = db.add_entry(user_id, parsed.kind, parsed.name, parsed.amount, now)
-        saved.append(db.Entry(entry_id, parsed.name, parsed.amount, now, parsed.kind))
+        for parsed in entries:
+            entry_id = db.add_entry(user_id, parsed.kind, parsed.name, parsed.amount, now)
+            saved.append(db.Entry(entry_id, parsed.name, parsed.amount, now, parsed.kind))
 
     if not saved:
         await reply(update, NOT_UNDERSTOOD)
@@ -203,6 +204,12 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         alert = limit_alert(month_spent_before, month_spent, db.get_monthly_limit(user_id))
         if alert:
             parts.append("\n" + alert)
+    unsure = [e for e in saved if has_amount_in_name(e.name)]
+    if unsure:
+        parts.append(
+            f"\n⚠️ Faqat oxirgi summa yozildi: {esc(entry_label(unsure[0]))}. "
+            "Ikkita xarajat bo'lsa, buni o'chirib, har birini alohida qatorga yozing."
+        )
     if failed:
         parts.append("\n⚠️ Bu qatorlarni tushunmadim, yozilmadi:")
         parts += [f"• {esc(line)}" for line in failed]

@@ -62,7 +62,7 @@ def parse_entry(line: str) -> ParsedExpense | None:
     '+5 000 000 oylik'  -> kirim ('+' bilan boshlansa)
     '+5 000 000'        -> kirim, nomi 'Kirim'
     """
-    line = line.strip()
+    line = line.strip().rstrip(".!,;").rstrip()
     if line.startswith("+"):
         rest = line[1:].strip()
         amount = parse_amount(rest)  # faqat summa: "+5 mln"
@@ -75,7 +75,43 @@ def parse_entry(line: str) -> ParsedExpense | None:
     return parse_line(line)
 
 
+# "1.500 mln" — bir yarim million (minglik ajratgich emas, o'nli kasr)
+_DECIMAL_MLN = re.compile(r"\d{1,3}[.,]\d{3}")
+
+# Bir qatordagi bir nechta yozuvni ajratadi: "non 8000, sut 12000", "non 8000 va sut 12000"
+_ENTRY_SPLIT = re.compile(r"\s*[,;]\s+|\s*[,;](?=[^\W\d_])|\s+(?:va|ва)\s+", re.IGNORECASE)
+_MIN_SPLIT_AMOUNT = 100  # "un 1, shakar 2 kg 50000" dagi "un 1" alohida xarajat emas
+
+# Nom ichida qolib ketgan summa: "Non 8000 sut", "Non 8 ming"
+_AMOUNT_IN_NAME = re.compile(rf"(?<![\w.,]){_NUMBER}{_MULT}(?!\w)", re.IGNORECASE)
+
+
+def parse_entries(line: str) -> list[ParsedExpense]:
+    """Bir qatordagi barcha yozuvlar. Vergul yoki "va" bilan ajratilgan bo'lsa, har biri alohida.
+
+    Har bir bo'lagi o'zi tushunarli bo'lsagina ajratiladi, aks holda qator bitta yozuv deb olinadi.
+    """
+    parts = [part for part in _ENTRY_SPLIT.split(line.strip()) if part]
+    signs = {part.startswith("+") for part in parts}
+    if len(parts) > 1 and len(signs) == 1:
+        parsed = [parse_entry(part) for part in parts]
+        if all(p and p.amount >= _MIN_SPLIT_AMOUNT for p in parsed):
+            return parsed
+    single = parse_entry(line)
+    return [single] if single else []
+
+
+def has_amount_in_name(name: str) -> bool:
+    """Nomda yana bitta summa qolganmi? (ehtimol ikkita xarajat bir qatorga yozilgan)"""
+    return any(
+        _to_amount(m.group("int"), m.group("frac"), m.group("mult")) >= 1000
+        for m in _AMOUNT_IN_NAME.finditer(name)
+    )
+
+
 def _to_amount(int_part: str, frac: str | None, mult: str | None) -> int:
+    if mult and _MULTIPLIERS[mult.lower()] >= 1_000_000 and not frac and _DECIMAL_MLN.fullmatch(int_part):
+        int_part, frac = re.split(r"[.,]", int_part)
     value = float(re.sub(r"[ .,'’]", "", int_part) + ("." + frac if frac else ""))
     if mult:
         value *= _MULTIPLIERS[mult.lower()]

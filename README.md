@@ -9,7 +9,7 @@ Bot faqat `.env` dagi `ALLOWED_USER_ID` ro'yxatidagi odamlarga javob beradi, bos
 |---|---|
 | `non 8000`, `benzin 150 000`, `obed 45 ming`, `taksi 25k` | Xarajatni yozadi, kategoriyasini ko'rsatadi |
 | `+5 000 000 oylik` | Kirim sifatida yozadi va shu oy qancha qolganini ko'rsatadi |
-| bir xabarda bir nechta qator | Har bir qatorni alohida yozadi |
+| bir xabarda bir nechta qator yoki `non 8000, sut 12000` | Har birini alohida yozadi |
 | `/bugun`, `/hafta`, `/oy` | Jami summa va kategoriyalar bo'yicha taqsimot. `/oy` da kirim, qoldiq, limit va o'tgan oy bilan farq ham chiqadi |
 | `/oy 11`, `/oy noyabr` | O'tgan oy hisoboti |
 | `/solishtir` | Bu oy va o'tgan oy, kategoriyalar bo'yicha |

@@ -3,6 +3,8 @@
 import helpers  # noqa: F401  (sozlamalarni birinchi o'rnatadi)
 
 import unittest
+
+import utils
 from datetime import date, datetime
 
 from categories import OTHER, categorize
@@ -245,6 +247,36 @@ class LimitAlertTests(unittest.TestCase):
         text = limit_alert(1_100_000, 1_200_000, self.L)
         self.assertNotIn("Diqqat", text)
         self.assertIn("oshib ketdi", text)
+
+
+class SeveralInOneLineTests(unittest.TestCase):
+    def check(self, line, *expected):
+        self.assertEqual([(p.name, p.amount) for p in utils.parse_entries(line)], list(expected), line)
+
+    def test_split(self):
+        two = (("Non", 8000), ("Sut", 12000))
+        for line in ("non 8000, sut 12000", "non 8000 va sut 12000", "non 8 000,sut 12 ming", "нон 8000 ва sut 12000"):
+            self.assertEqual([p.amount for p in utils.parse_entries(line)], [8000, 12000], line)
+        self.check("non 8000; sut 12000.", *two)
+        self.check("+5 mln oylik, +1 mln bonus", ("Oylik", 5_000_000), ("Bonus", 1_000_000))
+
+    def test_not_split(self):
+        self.check("non va sut 20000", ("Non va sut", 20000))
+        self.check("olma, anor 45 000", ("Olma, anor", 45000))
+        self.check("un 1, shakar 2 kg 50000", ("Un 1, shakar 2 kg", 50000))
+        self.check("benzin 150,000", ("Benzin", 150000))
+        self.check("kiyim 1,5 mln", ("Kiyim", 1_500_000))
+        self.check("salom", )
+
+    def test_million_with_three_decimals(self):
+        self.check("mashina 1.500 mln", ("Mashina", 1_500_000))
+        self.check("uy 1 500 mln", ("Uy", 1_500_000_000))
+
+    def test_amount_left_in_name(self):
+        for name in ("Non 8000 sut", "Non 8 ming", "Non 8 000 sut"):
+            self.assertTrue(utils.has_amount_in_name(name), name)
+        for name in ("Benzin 92", "2 kg go'sht", "Olma 3 ta", "Non", "Kola 1.5 l"):
+            self.assertFalse(utils.has_amount_in_name(name), name)
 
 
 if __name__ == "__main__":

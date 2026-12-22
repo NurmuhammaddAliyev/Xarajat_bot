@@ -145,6 +145,15 @@ class BotFlowTests(UseDatabase, unittest.IsolatedAsyncioTestCase):
         self.assertIn("salom", text)
         self.assertEqual(len(buttons(self.tg.last("sendMessage")[1]["reply_markup"])), 2)
 
+    async def test_two_expenses_in_one_line(self):
+        text = await self.say("non 8000, sut 12000")
+        self.assertEqual(count_rows(), 2)
+        self.assertIn("20 000", text)
+        self.assertNotIn("⚠️", text)
+        text = await self.say("choy 5000 qand 7000")  # ajratib bo'lmaydi: ogohlantiradi
+        self.assertEqual(count_rows(), 3)
+        self.assertIn("Faqat oxirgi summa", text)
+
     async def test_not_understood(self):
         self.assertIn("Tushunmadim", await self.say("salom"))
         self.assertEqual(count_rows(), 0)
