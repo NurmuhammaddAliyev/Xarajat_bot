@@ -14,14 +14,15 @@ BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
 
-def _read_user_id(raw: str | None) -> int | None:
-    raw = (raw or "").strip()
-    if not raw:
-        return None
+def _read_user_ids(raw: str | None) -> tuple[int, ...]:
+    """Vergul bilan ajratilgan ID'lar: "111" yoki "111, 222". Takrorlangani bir marta olinadi."""
+    parts = [part.strip() for part in (raw or "").split(",")]
     try:
-        return int(raw)
+        return tuple(dict.fromkeys(int(part) for part in parts if part))
     except ValueError:
-        raise SystemExit(f"ALLOWED_USER_ID faqat raqam bo'lishi kerak, hozir: {raw!r}")
+        raise SystemExit(
+            f"ALLOWED_USER_ID faqat raqam bo'lishi kerak (bir nechta bo'lsa, vergul bilan: 111,222), hozir: {raw!r}"
+        )
 
 
 def _read_database_url(raw: str | None) -> str:
@@ -44,9 +45,10 @@ def _read_db_path(raw: str | None) -> Path:
 # Telegram bot tokeni (@BotFather beradi).
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 
-# Bot faqat shu Telegram ID egasiga javob beradi.
+# Bot faqat shu Telegram ID egalariga javob beradi (bir nechta bo'lsa, vergul bilan: 111,222).
+# Har kimning yozuvlari, limiti va eslatma sozlamasi alohida saqlanadi.
 # Bo'sh qolsa, bot "sozlash rejimi"da ishlaydi: yozgan odamga uning ID raqamini aytadi, xolos.
-ALLOWED_USER_ID = _read_user_id(os.getenv("ALLOWED_USER_ID"))
+ALLOWED_USER_IDS = _read_user_ids(os.getenv("ALLOWED_USER_ID"))
 
 # PostgreSQL (Neon) ulanish manzili: postgresql://user:parol@host/baza?sslmode=require
 # Bo'sh bo'lsa, SQLite fayli (DB_PATH) ishlatiladi — faqat kompyuterda sinab ko'rish uchun.

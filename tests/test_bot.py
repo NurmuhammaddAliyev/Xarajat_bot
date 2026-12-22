@@ -7,6 +7,7 @@ Ishga tushirish (loyiha papkasidan):
 from helpers import (
     FIXED_NOW,
     OWNER,
+    SECOND,
     STRANGER,
     FakeTelegram,
     UseDatabase,
@@ -23,6 +24,7 @@ from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from openpyxl import load_workbook
+from telegram.error import Forbidden
 from telegram.ext import CallbackContext
 
 import config
@@ -68,10 +70,57 @@ class BotFlowTests(UseDatabase, unittest.IsolatedAsyncioTestCase):
         self.assertEqual(count_rows(OWNER), 0)
 
     async def test_setup_mode_tells_id_and_saves_nothing(self):
-        with patch.object(config, "ALLOWED_USER_ID", None):
+        with patch.object(config, "ALLOWED_USER_IDS", ()):
             text = await self.say("non 8000", uid=STRANGER)
         self.assertIn("ALLOWED_USER_ID=222", text)
         self.assertEqual(count_rows(STRANGER), 0)
+
+    # --- bir nechta foydalanuvchi ---
+
+    def allow_two(self):
+        patcher = patch.object(config, "ALLOWED_USER_IDS", (OWNER, SECOND))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    async def test_two_users_are_separate(self):
+        self.allow_two()
+        await self.say("non 8000")
+        await self.say("/limit 1 000 000")
+        await self.say("taksi 25000", uid=SECOND)
+        self.assertEqual([e.name for e in db.last_entries(OWNER, 10)], ["Non"])
+        self.assertEqual([e.name for e in db.last_entries(SECOND, 10)], ["Taksi"])
+        self.assertNotIn("Taksi", await self.say("/oxirgi"))
+        self.assertIsNone(db.get_monthly_limit(SECOND))
+
+        entry_id = db.last_entries(OWNER, 1)[0].id  # birovning yozuvini o'chirib bo'lmaydi
+        bot_msg = self.tg.message({"chat_id": SECOND, "text": "x"})
+        await self.send(self.u.callback(SECOND, f"y:{entry_id}:c", bot_msg))
+        self.assertEqual(count_rows(OWNER), 1)
+
+        await self.send(self.u.text(STRANGER, "non 8000"))
+        self.assertEqual(self.tg.sent("sendMessage"), [])
+
+    async def test_reminder_checks_each_user(self):
+        self.allow_two()
+        self.now = datetime(2026, 12, 21, 21, 0)
+        self.assertEqual([c[1]["chat_id"] for c in await self._run_reminder()], [OWNER, SECOND])
+        db.add_expense(OWNER, "Non", 8000, datetime(2026, 12, 21, 9, 0))
+        self.assertEqual([c[1]["chat_id"] for c in await self._run_reminder()], [SECOND])
+        db.set_reminder(SECOND, False)
+        self.assertEqual(await self._run_reminder(), [])
+
+    async def test_reminder_failure_does_not_stop_others(self):
+        self.allow_two()
+        real = self.tg._result
+
+        async def blocked_by_owner(endpoint, params):
+            if endpoint == "sendMessage" and params["chat_id"] == OWNER:
+                raise Forbidden("bot was blocked by the user")
+            return await real(endpoint, params)
+
+        with patch.object(self.tg, "_result", blocked_by_owner), self.assertLogs("xarajat_bot", "ERROR"):
+            sent = await self._run_reminder()
+        self.assertEqual([c[1]["chat_id"] for c in sent], [OWNER, SECOND])
 
     # --- yozish ---
 

@@ -42,6 +42,7 @@ import db  # noqa: E402
 
 OWNER = 111
 STRANGER = 222
+SECOND = 333  # ro'yxatga qo'shiladigan ikkinchi foydalanuvchi
 BOT_USER = {"id": 999, "is_bot": True, "first_name": "Xarajat", "username": "xarajat_test_bot"}
 FIXED_NOW = datetime(2026, 12, 21, 12, 30)  # dushanba
 

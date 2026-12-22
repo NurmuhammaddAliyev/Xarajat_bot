@@ -1,7 +1,7 @@
 # Xarajat bot
 
 Kundalik xarajat va kirimlarni daftar o'rniga Telegram'da yozib boradigan shaxsiy bot.
-Bot faqat bitta odamga (`.env` dagi `ALLOWED_USER_ID`) javob beradi, boshqalarni e'tiborsiz qoldiradi.
+Bot faqat `.env` dagi `ALLOWED_USER_ID` ro'yxatidagi odamlarga javob beradi, boshqalarni e'tiborsiz qoldiradi. Har kimning yozuvlari, limiti va eslatma sozlamasi alohida.
 
 ## Foydalanish
 
@@ -33,6 +33,8 @@ Har bir yozuv ostida «❌ O'chirish» tugmasi bor. U bosilganda bot avval so'ra
    DATABASE_URL=<Neon manzili — pastdagi «Baza: Neon» bo'limiga qarang>
    ```
    ID raqamni bilmasangiz, `ALLOWED_USER_ID` ni bo'sh qoldirib botni ishga tushiring va botga yozing — bot ID raqamni aytadi. Keyin uni `.env` ga yozib, botni qayta ishga tushiring.
+
+   Botdan bir necha kishi foydalansa, ID'larni vergul bilan yozing: `ALLOWED_USER_ID=111,222`. Har biri botga avval `/start` yozishi kerak, aks holda bot unga eslatma yubora olmaydi. Ro'yxatda yo'q odam botga yozsa, uning ID raqami logda ko'rinadi.
 2. Ishga tushirish (loyiha papkasida):
    ```
    .venv\Scripts\python main.py
@@ -89,7 +91,7 @@ Render'da `RENDER_EXTERNAL_URL` bo'lgani uchun bot webhook rejimiga o'zi o'tadi.
 2. **New → Blueprint** ni bosing va `Xarajat_bot` repo'sini tanlang. Render `render.yaml` ni o'qiydi.
 3. So'ralgan uch qiymatni kiriting:
    - `BOT_TOKEN`
-   - `ALLOWED_USER_ID`
+   - `ALLOWED_USER_ID` — bir nechta bo'lsa, vergul bilan: `111,222`
    - `DATABASE_URL` — `.env` dagi Neon manzilining aynan o'zi
 4. **Apply / Deploy** ni bosing. Bir necha daqiqada holat **Live** bo'ladi. Logda `Webhook tayyor` qatori chiqadi.
 5. Tekshirish:

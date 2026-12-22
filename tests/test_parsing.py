@@ -168,6 +168,30 @@ class PeriodTests(unittest.TestCase):
         self.assertEqual((p.cur_label, p.prev_label), ("Yanvar 2026", "Dekabr 2025"))
 
 
+class UserIdsTests(unittest.TestCase):
+    def test_reads_one_or_many(self):
+        from config import _read_user_ids
+
+        for raw, expected in [
+            (None, ()),
+            ("  ", ()),
+            ("111", (111,)),
+            (" 111 ", (111,)),
+            ("111,222", (111, 222)),
+            (" 111 , 222, ", (111, 222)),
+            ("111,222,111", (111, 222)),
+        ]:
+            with self.subTest(raw=raw):
+                self.assertEqual(_read_user_ids(raw), expected)
+
+    def test_rejects_non_numbers(self):
+        from config import _read_user_ids
+
+        for raw in ("abc", "111,abc", "111 222", "111;222"):
+            with self.subTest(raw=raw), self.assertRaises(SystemExit):
+                _read_user_ids(raw)
+
+
 class DatabaseUrlTests(unittest.TestCase):
     URL = "postgresql://u:secret@ep-x-pooler.eu-central-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
 

@@ -128,7 +128,7 @@ async def reply(update: Update, text: str, **kwargs) -> Message:
 async def gate(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Har bir yangilanishdan oldin ishlaydi: begonalarga javob berilmaydi."""
     user = update.effective_user
-    if config.ALLOWED_USER_ID is None:
+    if not config.ALLOWED_USER_IDS:
         # Sozlash rejimi: hech narsa yozilmaydi, faqat yozgan odamga o'z ID raqami aytiladi.
         if user and update.effective_message:
             await reply(
@@ -138,7 +138,7 @@ async def gate(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
                 f"Uni .env fayliga <code>ALLOWED_USER_ID={user.id}</code> deb yozib, botni qayta ishga tushiring.",
             )
         raise ApplicationHandlerStop
-    if user is None or user.id != config.ALLOWED_USER_ID:
+    if user is None or user.id not in config.ALLOWED_USER_IDS:
         log.info("Begona foydalanuvchi e'tiborsiz qoldirildi: id=%s", user.id if user else None)
         raise ApplicationHandlerStop
 
@@ -375,14 +375,16 @@ async def on_reminder_button(update: Update, context: ContextTypes.DEFAULT_TYPE)
 
 
 async def evening_reminder(context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Har kuni REMINDER_TIME da ishlaydi: bugun hech narsa yozilmagan bo'lsa, eslatadi."""
-    user_id = config.ALLOWED_USER_ID
-    if user_id is None or not db.reminder_enabled(user_id):
-        return
-    if db.count_between(user_id, *day_range(now_local().date())) > 0:
-        return
-    await context.bot.send_message(user_id, REMINDER_TEXT, parse_mode=ParseMode.HTML)
-    log.info("Kechki eslatma yuborildi")
+    """Har kuni REMINDER_TIME da ishlaydi: bugun hech narsa yozmagan har bir odamga eslatadi."""
+    today = day_range(now_local().date())
+    for user_id in config.ALLOWED_USER_IDS:
+        try:
+            if not db.reminder_enabled(user_id) or db.count_between(user_id, *today) > 0:
+                continue
+            await context.bot.send_message(user_id, REMINDER_TEXT, parse_mode=ParseMode.HTML)
+            log.info("Kechki eslatma yuborildi: id=%s", user_id)
+        except Exception:  # masalan, odam botni bloklagan — qolganlarga baribir yuborilsin
+            log.exception("Kechki eslatma yuborilmadi: id=%s", user_id)
 
 
 # --- O'chirish ------------------------------------------------------------------
@@ -548,7 +550,7 @@ def main() -> None:
             "Render'da DATABASE_URL yo'q. SQLite fayli bu yerda saqlanmaydi. "
             "PostgreSQL bazasini ulab, DATABASE_URL ni kiriting."
         )
-    if config.ALLOWED_USER_ID is None:
+    if not config.ALLOWED_USER_IDS:
         log.warning("ALLOWED_USER_ID yo'q, bot sozlash rejimida: faqat yozgan odamga uning ID raqamini aytadi.")
 
     app = build_application(config.BOT_TOKEN)
