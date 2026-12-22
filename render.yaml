@@ -1,0 +1,30 @@
+# Render Blueprint. Hali joylanmagan — keyinchalik Render'da "New > Blueprint" orqali ishlatiladi.
+#
+# Baza: Neon (bepul, muddati tugamaydi). Render baza yaratmaydi.
+# DATABASE_URL — Neon'dagi ulanish manzili, Render panelida qo'lda kiritiladi (README'ga qarang).
+
+services:
+  - type: web
+    name: xarajat-bot
+    runtime: python
+    region: frankfurt        # Neon loyihasini ham Frankfurt (AWS eu-central-1) da oching — tezroq ishlaydi
+    # free: 15 daqiqa jim tursa uxlaydi, yangi xabar kelganda ~1 daqiqada uyg'onadi.
+    #       Uxlab yotganda soat 21:00 dagi kechki eslatma YUBORILMAYDI.
+    # starter (pullik): uxlamaydi, eslatma har kuni ishlaydi.
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python main.py
+    healthCheckPath: /health
+    envVars:
+      - key: BOT_TOKEN
+        sync: false          # Render panelida qo'lda kiritiladi
+      - key: ALLOWED_USER_ID
+        sync: false
+      - key: DATABASE_URL
+        sync: false          # Neon manzili, qo'lda kiritiladi
+      - key: TIMEZONE
+        value: Asia/Tashkent
+      - key: REMINDER_TIME
+        value: "21:00"
+      - key: PYTHON_VERSION
+        value: "3.14.0"

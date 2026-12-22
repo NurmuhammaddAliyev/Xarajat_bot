@@ -1,0 +1,6 @@
+.env
+*.db
+*.db-journal
+.venv/
+.idea/
+__pycache__/
