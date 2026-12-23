@@ -2,9 +2,10 @@
 
 Ikki manzil bor:
   POST /telegram — Telegram yangilanishlari (maxfiy belgi bilan tekshiriladi)
-  GET  /health   — "ok" qaytaradi. Render tekshiruvi va cron-job.org dagi kechki uyg'otish uchun:
-                   bepul Render bot 15 daqiqa jim tursa uxlaydi, 20:55 dagi so'rov uni uyg'otadi
-                   va 21:00 dagi eslatma yuboriladi.
+  GET  /health   — "ok" qaytaradi. Render tekshiruvi va keep_awake() uchun.
+
+Bepul Render bot 15 daqiqa tashqaridan so'rov kelmasa uxlaydi va uni Telegram xabari ham uyg'otolmaydi.
+Shuning uchun bot har 5 daqiqada o'zining ochiq manzilidagi /health ga so'rov yuboradi (keep_awake).
 """
 
 import asyncio
@@ -13,6 +14,7 @@ import json
 import logging
 import signal
 
+import httpx
 import tornado.httpserver
 import tornado.web
 from telegram import Update
@@ -23,6 +25,7 @@ log = logging.getLogger("xarajat_bot.web")
 WEBHOOK_PATH = "/telegram"
 HEALTH_PATH = "/health"
 SECRET_HEADER = "X-Telegram-Bot-Api-Secret-Token"
+KEEP_AWAKE_SECONDS = 5 * 60  # Render 15 daqiqada uxlatadi: bitta-ikkita so'rov o'tmay qolsa ham yetadi
 
 
 class HealthHandler(tornado.web.RequestHandler):
@@ -63,6 +66,18 @@ def make_web_app(bot_app: Application, secret: str) -> tornado.web.Application:
     )
 
 
+async def keep_awake(base_url: str, every: float = KEEP_AWAKE_SECONDS) -> None:
+    """Botning ochiq manziliga muntazam so'rov yuboradi, shunda bepul Render uni uxlatmaydi."""
+    async with httpx.AsyncClient(timeout=30) as client:
+        while True:
+            await asyncio.sleep(every)
+            try:
+                response = await client.get(base_url + HEALTH_PATH)
+                response.raise_for_status()
+            except httpx.HTTPError as error:  # keyingi urinishda qayta so'raladi
+                log.warning("Uyg'oq tutish so'rovi o'tmadi: %s", type(error).__name__)
+
+
 async def serve_webhook(
     app: Application,
     *,
@@ -94,9 +109,11 @@ async def serve_webhook(
                 url=base_url + WEBHOOK_PATH, secret_token=secret, allowed_updates=allowed_updates
             )
             log.info("Webhook tayyor: %s%s (port %s)", base_url, WEBHOOK_PATH, port)
+            awake = asyncio.create_task(keep_awake(base_url))
             try:
                 await stop.wait()
             finally:
+                awake.cancel()
                 server.stop()
                 await app.stop()
     finally:
